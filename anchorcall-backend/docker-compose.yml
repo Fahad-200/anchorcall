@@ -1,0 +1,31 @@
+services:
+  valkey:
+    image: valkey/valkey:9.2-alpine
+    container_name: anchorcall-valkey
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - anchorcall_valkey_data:/data
+    command: ["valkey-server", "/usr/local/etc/valkey/valkey.conf"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  valkey-admin:
+    image: valkey/valkey-admin:latest
+    container_name: anchorcall-valkey-admin
+    profiles: ["ui"]
+    depends_on:
+      valkey:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DEPLOYMENT_MODE: Web
+      VALKEY_HOST: valkey
+      VALKEY_PORT: 6379
+volumes:
+  anchorcall_valkey_data:

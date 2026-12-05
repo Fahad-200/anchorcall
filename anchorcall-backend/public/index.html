@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AnchorCall API</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>" />
+  <style>
+    :root {
+      --bg: #07111a;
+      --panel: #0d1b26;
+      --panel-2: #112433;
+      --line: #1d3a4d;
+      --text: #e8f2f7;
+      --muted: #8aa6b6;
+      --accent: #2dd4bf;
+      --accent-2: #f59e0b;
+      --ok: #34d399;
+      --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 500px at 85% -10%, rgba(45, 212, 191, 0.16), transparent 60%),
+        radial-gradient(700px 400px at -10% 110%, rgba(245, 158, 11, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+    header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .logo {
+      width: 52px; height: 52px; border-radius: 14px;
+      display: grid; place-items: center; font-size: 26px;
+      background: linear-gradient(145deg, #143846, #0c2230);
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.02em; }
+    .tagline { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; margin: 24px 0 32px; }
+    .badge {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+      padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--line); color: var(--muted); background: rgba(13, 27, 38, 0.7);
+    }
+    .badge.live { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .badge.live::before { content: "●"; margin-right: 6px; font-size: 9px; vertical-align: 2px; }
+    .badge.off { color: var(--bad); border-color: rgba(248, 113, 113, 0.35); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card {
+      background: linear-gradient(180deg, rgba(17, 36, 51, 0.9), rgba(13, 27, 38, 0.9));
+      border: 1px solid var(--line); border-radius: 16px; padding: 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+    .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed rgba(29, 58, 77, 0.7); font-size: 14px; }
+    .row:last-child { border-bottom: 0; }
+    .row span:first-child { color: var(--muted); }
+    .row span:last-child { font-family: Consolas, "Cascadia Code", monospace; font-size: 13px; text-align: right; word-break: break-all; }
+    .endpoints { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .endpoints li { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
+    .method {
+      flex: none; width: 52px; text-align: center; font-size: 10px; font-weight: 700;
+      padding: 3px 0; border-radius: 6px; color: #052029; background: var(--accent);
+    }
+    .method.post { background: var(--accent-2); }
+    .method.get { background: #7dd3fc; }
+    code { font-family: Consolas, "Cascadia Code", monospace; color: var(--text); }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .scenario { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed rgba(29, 58, 77, 0.7); }
+    .scenario:last-child { border-bottom: 0; }
+    .dot { flex: none; width: 7px; height: 7px; margin-top: 9px; border-radius: 50%; background: var(--accent); }
+    .scenario b { font-size: 13.5px; font-weight: 600; }
+    .scenario p { margin: 1px 0 0; font-size: 12.5px; color: var(--muted); }
+    footer { margin-top: 32px; color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">🛡️</div>
+      <div>
+        <h1>AnchorCall API</h1>
+        <p class="tagline">Five-layer, real-time defense against AI voice-clone &amp; digital-arrest scams.</p>
+      </div>
+    </header>
+
+    <div class="badges">
+      <span class="badge live" id="status-badge">Checking service…</span>
+      <span class="badge">Node.js</span>
+      <span class="badge">Express</span>
+      <span class="badge">WebSocket</span>
+      <span class="badge">SSE</span>
+      <span class="badge">Valkey</span>
+      <span class="badge">Gemini Live</span>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Service status</h2>
+        <div class="row"><span>Endpoint</span><span id="ep">/api/health</span></div>
+        <div class="row"><span>Gemini</span><span id="gemini">—</span></div>
+        <div class="row"><span>Valkey</span><span id="valkey">—</span></div>
+        <div class="row"><span>Scenarios</span><span id="scenarios-count">—</span></div>
+        <div class="row"><span>Uptime</span><span id="timestamp">—</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Quick start</h2>
+        <div class="row"><span>Health</span><span><a href="/api/health">GET /api/health</a></span></div>
+        <div class="row"><span>Vault</span><span><a href="/api/vault">GET /api/vault</a></span></div>
+        <div class="row"><span>Scenarios</span><span><a href="/api/scenarios">GET /api/scenarios</a></span></div>
+        <div class="row"><span>Landing</span><span><a href="/">You are here</a></span></div>
+        <p class="sub">Start a demo call with<br><code>POST /api/demo/scenarios/:id/start</code>.</p>
+      </section>
+
+      <section class="card">
+        <h2>API surface</h2>
+        <ul class="endpoints">
+          <li><span class="method post">POST</span><code>/api/sessions</code></li>
+          <li><span class="method get">GET</span><code>/api/sessions/:id</code></li>
+          <li><span class="method post">POST</span><code>/api/sessions/:id/utterance</code></li>
+          <li><span class="method post">POST</span><code>/api/sessions/:id/upi/attempt</code></li>
+          <li><span class="method get">GET</span><code>/api/sessions/:id/events</code> <span class="sub">(SSE)</span></li>
+          <li><span class="method get">GET</span><code>/api/sessions/:id/report</code></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Demo scenarios</h2>
+        <div id="scenario-list"><p class="sub">Loading scenarios…</p></div>
+      </section>
+    </div>
+
+    <footer>
+      <span>AnchorCall backend — synthetic demo data only. Not a production fraud detector.</span>
+      <span><a id="repo-link" href="https://github.com/Fahad-200">GitHub</a></span>
+    </footer>
+  </div>
+
+  <script>
+    const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+
+    async function loadHealth() {
+      const badge = document.getElementById('status-badge');
+      try {
+        const health = await fetch('/api/health').then((r) => r.json());
+        badge.className = 'badge live';
+        badge.textContent = health.ok ? 'Service online' : 'Service degraded';
+        setText('gemini', health.geminiConfigured ? 'Configured' : 'Not configured (text demo only)');
+        setText('valkey', health.valkeyConnected ? 'Connected' : 'Disconnected (fallback mode)');
+        setText('scenarios-count', String(health.availableScenarios.length));
+        setText('timestamp', new Date(health.timestamp).toLocaleString());
+      } catch {
+        badge.className = 'badge off';
+        badge.textContent = 'Service unreachable';
+      }
+    }
+
+    async function loadScenarios() {
+      const list = document.getElementById('scenario-list');
+      try {
+        const data = await fetch('/api/scenarios').then((r) => r.json());
+        if (!data.scenarios?.length) {
+          list.innerHTML = '<p class="sub">No scenarios available.</p>';
+          return;
+        }
+        list.innerHTML = data.scenarios.map((s) => `
+          <div class="scenario">
+            <span class="dot"></span>
+            <div>
+              <b>${s.title}</b>
+              <p>${s.expectedOutcome.replaceAll('_', ' ').toLowerCase()}</p>
+            </div>
+          </div>`).join('');
+      } catch {
+        list.innerHTML = '<p class="sub">Could not load scenarios.</p>';
+      }
+    }
+
+    loadHealth();
+    loadScenarios();
+    setInterval(loadHealth, 30000);
+  </script>
+</body>
+</html>

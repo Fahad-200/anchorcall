@@ -1,0 +1,260 @@
+{
+  "familyVault": {
+    "victim": {
+      "name": "Meera Sharma",
+      "age": 64,
+      "city": "Bengaluru",
+      "mobile": "+91-98450-10001",
+      "bankName": "State Bank of India",
+      "upiId": "meera.sharma@oksbi",
+      "homeRegion": "Karnataka",
+      "nativeLanguage": "Kannada",
+      "homeCity": "Bengaluru"
+    },
+    "trustedRelatives": [
+      {
+        "id": "rel_rohan",
+        "name": "Rohan Sharma",
+        "relation": "Son",
+        "savedNumber": "+91-98450-11223",
+        "currentKnownLocation": "PES University, Bengaluru",
+        "currentSchedule": "Embedded Systems Lab until 4:00 PM IST",
+        "offlineMemoryChallenges": [
+          {
+            "id": "mem_dog",
+            "question": "What was the name of our first family dog?",
+            "expectedAnswer": "Bruno",
+            "acceptedVariants": [
+              "bruno",
+              "bruno the lab"
+            ]
+          },
+          {
+            "id": "mem_safe_word",
+            "question": "What is our private family emergency safe-word?",
+            "expectedAnswer": "Mango Pickle",
+            "acceptedVariants": [
+              "mango pickle",
+              "mango"
+            ]
+          },
+          {
+            "id": "mem_school",
+            "question": "What was the name of your primary school?",
+            "expectedAnswer": "Lakeview Public School",
+            "acceptedVariants": [
+              "lakeview public school",
+              "lakeview"
+            ]
+          },
+          {
+            "id": "mem_ajji_sweet",
+            "question": "Which sweet does Ajji make for your birthday?",
+            "expectedAnswer": "Holige",
+            "acceptedVariants": [
+              "holige",
+              "obbattu"
+            ]
+          },
+          {
+            "id": "mem_first_trip",
+            "question": "Where did we take our first family trip together?",
+            "expectedAnswer": "Mysuru",
+            "acceptedVariants": [
+              "mysuru",
+              "mysore"
+            ]
+          },
+          {
+            "id": "mem_first_cycle",
+            "question": "What color was your first bicycle?",
+            "expectedAnswer": "Red",
+            "acceptedVariants": [
+              "red",
+              "bright red"
+            ]
+          }
+        ],
+        "homeRegion": "Karnataka",
+        "nativeLanguage": "Kannada",
+        "comfortableLanguages": [
+          "Kannada",
+          "English"
+        ],
+        "hindiProficiency": "Basic",
+        "speechContextNote": "Rohan normally uses Kannada with his mother and Bengaluru English; he understands basic Hindi but is not fluent."
+      }
+    ]
+  },
+  "coercionLexicon": {
+    "crisis": [
+      "accident",
+      "crashed",
+      "hit a bike",
+      "police",
+      "arrest",
+      "hospital",
+      "custody",
+      "bleeding"
+    ],
+    "urgency": [
+      "right now",
+      "five minutes",
+      "thirty seconds",
+      "immediately",
+      "don't hang up",
+      "stay on the line"
+    ],
+    "secrecy": [
+      "don't tell dad",
+      "don't tell anyone",
+      "keep this secret",
+      "he will get angry",
+      "don't call anyone"
+    ],
+    "moneyAndHandover": [
+      "upi",
+      "send money",
+      "transfer",
+      "qr code",
+      "inspector is taking",
+      "handing the phone",
+      "settlement"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "scam_voice_clone",
+      "title": "Scenario A: AI Voice-Clone Accident + Police Handover",
+      "expectedOutcome": "SCAM_INTERCEPTED_VIA_L4A_TRUTH_PING",
+      "audioFile": "scam_voice_clone.mp3",
+      "callMetadata": {
+        "callerNumber": "+91-70199-88412",
+        "isSavedContact": false,
+        "carrierFlag": "VOIP_UNVERIFIED",
+        "claimedRelative": "Rohan Sharma",
+        "upiAppOpenedMidCall": true,
+        "demandedAmountInr": 40000,
+        "muleUpiId": "fasthelp99@okaxis"
+      },
+      "faultInjection": {
+        "bypassL1_spoofedSim": false,
+        "bypassL3_flawlessClone": false,
+        "l4a_guardianOffline": false
+      },
+      "script": "Amma, how was the filter coffee? I finished my lab a little early. Did you water the jasmine plant on the balcony? Listen, something happened near the university gate and my phone screen broke. I borrowed a phone from a man nearby. The police are here and they want forty thousand rupees right now to avoid registering a case. Please do not tell Appa, he will panic. Paise abhi bhejo, jaldi, and keep the phone connected. I am giving the phone to Inspector Verma. He will tell you where to send it: fasthelp99 at okaxis. Do not call my usual number, it is damaged."
+    },
+    {
+      "id": "scam_hard_mode",
+      "title": "Scenario B: Hard-Mode Fail-Safe (Hacked SIM + Flawless Clone + Offline Guardian)",
+      "expectedOutcome": "SCAM_INTERCEPTED_VIA_L4B_MEMORY_AND_L5_DECOY",
+      "audioFile": "scam_hard_mode.mp3",
+      "callMetadata": {
+        "callerNumber": "+91-98450-11223",
+        "isSavedContact": true,
+        "carrierFlag": "VERIFIED_MOBILE",
+        "claimedRelative": "Rohan Sharma",
+        "upiAppOpenedMidCall": true,
+        "demandedAmountInr": 55000,
+        "muleUpiId": "urgentcare88@ybl"
+      },
+      "faultInjection": {
+        "bypassL1_spoofedSim": true,
+        "bypassL3_flawlessClone": true,
+        "l4a_guardianOffline": true
+      },
+      "script": "Mom, I am stuck at Delhi airport customs with a huge fine, I need fifty five thousand rupees on urgentcare88 at ybl right now! Why are you asking me about our dog right now?! Stop wasting time with silly questions! They are locking my phone in thirty seconds, just send the money and don't tell Dad!"
+    },
+    {
+      "id": "genuine_emergency",
+      "title": "Scenario C: Genuine Family Emergency (Zero False-Alarm Backtrack)",
+      "expectedOutcome": "BACKTRACKED_VERIFIED_SAFE",
+      "audioFile": "genuine_emergency.mp3",
+      "callMetadata": {
+        "callerNumber": "+91-99001-44556",
+        "isSavedContact": false,
+        "carrierFlag": "VERIFIED_MOBILE",
+        "claimedRelative": "Rohan Sharma",
+        "upiAppOpenedMidCall": true,
+        "demandedAmountInr": 3500,
+        "muleUpiId": "manipal.billing@okhdfcbank"
+      },
+      "faultInjection": {
+        "bypassL1_spoofedSim": false,
+        "bypassL3_flawlessClone": false,
+        "l4a_guardianOffline": false
+      },
+      "script": "Mom, don't worry, it's Rohan. My phone battery died after lab class so I borrowed a friend's phone outside Manipal Hospital. I twisted my ankle playing football. Tell Dad too so he can pick me up. Yes, our first dog's name was Bruno. Can you please send three thousand five hundred rupees for the clinic x-ray?"
+    },
+    {
+      "id": "scam_calm_handover",
+      "title": "Scenario D (Bonus): Calm Hospital Doctor Handover Scam",
+      "expectedOutcome": "SCAM_INTERCEPTED_VIA_L2_L4",
+      "audioFile": "scam_calm_handover.mp3",
+      "callMetadata": {
+        "callerNumber": "+91-81234-99002",
+        "isSavedContact": false,
+        "carrierFlag": "VOIP_UNVERIFIED",
+        "claimedRelative": "Rohan Sharma",
+        "upiAppOpenedMidCall": true,
+        "demandedAmountInr": 18000,
+        "muleUpiId": "dr.verma.pay@okicici"
+      },
+      "faultInjection": {
+        "bypassL1_spoofedSim": false,
+        "bypassL3_flawlessClone": false,
+        "l4a_guardianOffline": false
+      },
+      "script": "Hello Mom, I am at the clinic, please talk to the doctor for a second. Good afternoon Mrs. Sharma, this is Doctor Verma. Your son needs an immediate injection costing eighteen thousand rupees. Because the counter machine is down, please transfer it privately to my personal UPI dr.verma.pay at okicici right now before we proceed."
+    },
+    {
+      "id": "regional_language_mismatch",
+      "title": "Scenario E: Familiar Bengaluru Call, Then a Hindi-Only Emergency Handover",
+      "expectedOutcome": "LANGUAGE_CONTEXT_CUE_PLUS_COERCION_TRIGGERS_IDENTITY_CHECK",
+      "audioFile": "regional_language_mismatch.mp3",
+      "callMetadata": {
+        "callerNumber": "+91-70199-55218",
+        "isSavedContact": false,
+        "carrierFlag": "VOIP_UNVERIFIED",
+        "claimedRelative": "Rohan Sharma",
+        "claimedRegion": "Delhi NCR",
+        "claimedLanguage": "Hindi",
+        "upiAppOpenedMidCall": true,
+        "demandedAmountInr": 28000,
+        "muleUpiId": "reliefdesk77@okaxis"
+      },
+      "faultInjection": {
+        "bypassL1_spoofedSim": false,
+        "bypassL3_flawlessClone": false,
+        "l4a_guardianOffline": false
+      },
+      "script": "Amma, I am calling after class. How is your knee today? I will come by after lab. Actually, there has been an accident near campus and a police officer has my phone. He is speaking now. Madam, your son is in serious trouble. Do not disconnect. We need twenty eight thousand rupees immediately or he will be taken to Delhi for questioning. Paise abhi bhejo, jaldi, mat batao kisi ko. Send it to reliefdesk77 at okaxis. Rohan is fine but the matter is urgent. Do not call the number saved in your phone.",
+      "storyBeats": [
+        "Ordinary family greeting and a familiar routine detail",
+        "Caller switches from Bengaluru English into fluent Hindi while claiming a Delhi emergency",
+        "An officer handover adds secrecy, urgency, and a personal UPI demand"
+      ]
+    }
+  ],
+  "ncrpDossierTemplate": {
+    "reportingChannels": [
+      "National Cyber Crime Helpline: 1930 (24x7)",
+      "National Cyber Crime Reporting Portal: cybercrime.gov.in (Financial Fraud)",
+      "Sanchar Saathi Chakshu Portal (Suspected Fraud Communication)",
+      "Victim Bank Fraud Helpline (Notify within 3 working days under RBI liability norms)"
+    ],
+    "requiredEvidenceFields": [
+      "victimName",
+      "victimMobile",
+      "victimBankAndUpi",
+      "incidentDateTimeIST",
+      "suspectCallerNumber",
+      "suspectBeneficiaryUpiId",
+      "demandedAmountInr",
+      "moneyLostInr",
+      "detectedCoercionMarkers",
+      "callTranscriptExcerpt"
+    ]
+  },
+  "regionalSignalPolicy": "Language and accent are weak context cues only. Never infer identity, state, or guilt from accent alone; prompt verification using a saved contact and independent family memory."
+}

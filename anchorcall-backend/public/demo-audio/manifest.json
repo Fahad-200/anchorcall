@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "marker": "AnchorMark",
+  "purpose": "Fixture integrity and known-source labeling; not a universal AI-audio watermark detector.",
+  "assets": [
+    {
+      "scenarioId": "scam_voice_clone",
+      "file": "scam_voice_clone.mp3",
+      "bytes": 633960,
+      "sha256": "3500462b2dc2911d2ada5a064cfe155b4ffc0d5eb59776d680f47f0fa3c8e858",
+      "provenance": "synthetic-demo-fixture",
+      "generator": "Murf Falcon 2.1"
+    },
+    {
+      "scenarioId": "scam_hard_mode",
+      "file": "scam_hard_mode.mp3",
+      "bytes": 301005,
+      "sha256": "2c069b01359b1430ae339f7da8871a98a8c0304f3f078461ae2e6f0603079e46",
+      "provenance": "synthetic-demo-fixture",
+      "generator": "Murf Falcon 2.1"
+    },
+    {
+      "scenarioId": "genuine_emergency",
+      "file": "genuine_emergency.mp3",
+      "bytes": 339495,
+      "sha256": "99424df9f53c71935ebb2f0f67c54e11f93f1f6b9b52eb01b284d678b69facfe",
+      "provenance": "synthetic-demo-fixture",
+      "generator": "Murf Falcon 2.1"
+    },
+    {
+      "scenarioId": "scam_calm_handover",
+      "file": "scam_calm_handover.mp3",
+      "bytes": 373140,
+      "sha256": "9ac37e5511151c688d4a139bea29a95df0f9b7686f353a9c865d94c7d5cc283f",
+      "provenance": "synthetic-demo-fixture",
+      "generator": "Murf Falcon 2.1"
+    },
+    {
+      "scenarioId": "regional_language_mismatch",
+      "file": "regional_language_mismatch.mp3",
+      "bytes": 548865,
+      "sha256": "1f2083575f4fde6c0c896f8cf17ad228da14b372d067a4aed58ec257d8e26179",
+      "provenance": "synthetic-demo-fixture",
+      "generator": "Murf Falcon 2.1"
+    }
+  ]
+}
