@@ -169,6 +169,12 @@ export class GeminiLiveBridge {
     });
   }
 
+  /** Tell Gemini that the caller has stopped sending microphone audio. */
+  public endPcmAudioStream(): void {
+    if (!this.session) return;
+    this.session.sendRealtimeInput({ audioStreamEnd: true });
+  }
+
   /** Inject synthetic text turn or system state directive mid-session */
   public sendContextTurn(text: string, turnComplete = true): void {
     if (!this.session) return;

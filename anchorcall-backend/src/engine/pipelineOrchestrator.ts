@@ -252,6 +252,13 @@ export class PipelineOrchestrator {
     managed.gemini.sendPcmAudioChunk(base64Pcm16k);
   }
 
+  public endPcmAudioStream(sessionId: string): boolean {
+    const managed = this.sessions.get(sessionId);
+    if (!managed) return false;
+    managed.gemini.endPcmAudioStream();
+    return true;
+  }
+
   public markSyntheticAudio(sessionId: string, fixtureSha256?: string): PipelineSession | undefined {
     const managed = this.sessions.get(sessionId);
     if (!managed) return undefined;

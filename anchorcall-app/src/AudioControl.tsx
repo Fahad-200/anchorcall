@@ -157,6 +157,10 @@ export function useLiveAudio(sessionId?: string, apiBase = 'http://localhost:400
     micSource.current = null;
     micStream.current?.getTracks().forEach((track) => track.stop());
     micStream.current = null;
+    if (socket.current?.readyState === WebSocket.OPEN) {
+      socket.current.send(JSON.stringify({ type: 'AUDIO_END' }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
     socket.current?.close();
     socket.current = null;
     if (context.current && context.current.state !== 'closed') await context.current.close();

@@ -83,7 +83,7 @@ function Home() {
     if (!session) return;
     await audio.stop();
     let latest = session;
-    for (let attempt = 0; attempt < 12; attempt += 1) {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 500));
       latest = await request(`/api/sessions/${session.sessionId}`) as SessionSnapshot;
       if (latest.transcript?.some((line) => line.speaker === 'CALLER')) break;

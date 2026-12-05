@@ -421,6 +421,8 @@ wss.on('connection', (ws, req) => {
 
       if (msg.type === 'AUDIO_PCM_16K' && msg.data) {
         orchestrator.streamPcmAudio(sessionId, msg.data);
+      } else if (msg.type === 'AUDIO_END') {
+        orchestrator.endPcmAudioStream(sessionId);
       } else if (msg.type === 'TEXT_UTTERANCE' && msg.text) {
         orchestrator.ingestUtterance(sessionId, msg.speaker || 'CALLER', msg.text);
       } else if (msg.type === 'GUARDIAN_REPLY' && msg.decision) {
