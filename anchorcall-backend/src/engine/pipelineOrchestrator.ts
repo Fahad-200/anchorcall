@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type WebSocket from 'ws';
+import WebSocket from 'ws';
 import {
   SYNTHETIC_FAMILY_VAULT,
   SYNTHETIC_SCENARIOS,
@@ -45,6 +45,7 @@ interface ManagedSession {
 
 export class PipelineOrchestrator {
   private sessions = new Map<string, ManagedSession>();
+  private guardianClients = new Set<WebSocket>();
   private valkey: ValkeyService;
   private l4aTimeoutMs: number;
   private l5CooldownSeconds: number;
@@ -219,11 +220,37 @@ export class PipelineOrchestrator {
     return true;
   }
 
+  public registerGuardianWsClient(ws: WebSocket): void {
+    this.guardianClients.add(ws);
+    ws.on('close', () => this.guardianClients.delete(ws));
+    const pending = [...this.sessions.values()].reverse().find((managed) => managed.data.truthPing?.status === 'PENDING');
+    if (pending?.data.truthPing) {
+      this.sendToSocket(ws, { type: 'TRUTH_PING_DISPATCHED', sessionId: pending.data.sessionId, timestamp: new Date().toISOString(), payload: pending.data.truthPing });
+    }
+  }
+
+  public resetSession(sessionId: string): boolean {
+    const managed = this.sessions.get(sessionId);
+    if (!managed) return false;
+    if (managed.l4aTimer) clearTimeout(managed.l4aTimer);
+    for (const timer of managed.scenarioTimers) clearTimeout(timer);
+    managed.gemini.close();
+    for (const client of managed.clients) {
+      try { client.ws.close(1000, 'Session reset'); } catch { /* socket already closed */ }
+    }
+    managed.eventListeners.clear();
+    managed.clients.clear();
+    this.sessions.delete(sessionId);
+    void this.valkey.deleteSessionData(sessionId).catch((error: unknown) => console.warn('[Valkey] Session cleanup skipped:', error));
+    return true;
+  }
+
   public handleUpiLockExpired(sessionId: string): void {
     const managed = this.sessions.get(sessionId);
     if (!managed) return;
     managed.data.upiLock.locked = false;
     managed.data.upiLock.reason = 'The 120-second safety cooldown expired.';
+    if (managed.data.state === 'SCAM_CONFIRMED' || managed.data.state === 'DECOY_ACTIVE') managed.data.state = 'CAUTION';
     this.appendTranscript(managed, 'SYSTEM', '[L5] UPI safety cooldown expired.');
     this.emitSnapshot(managed);
   }
@@ -456,6 +483,10 @@ export class PipelineOrchestrator {
   public handleGuardianReply(payload: GuardianReplyPayload): PipelineSession | undefined {
     const managed = this.sessions.get(payload.sessionId);
     if (!managed) return undefined;
+
+    const pingStatus = managed.data.truthPing?.status;
+    if (pingStatus !== 'PENDING' && !(pingStatus === 'TIMED_OUT' && managed.data.state === 'VERIFYING_L4B')) return undefined;
+    if (managed.data.truthPing && payload.pingId !== managed.data.truthPing.pingId) return undefined;
 
     if (managed.l4aTimer) {
       clearTimeout(managed.l4aTimer);
@@ -799,12 +830,15 @@ export class PipelineOrchestrator {
     for (const client of managed.clients) {
       this.sendToSocket(client.ws, msg);
     }
+    if (type === 'TRUTH_PING_DISPATCHED') {
+      for (const client of this.guardianClients) this.sendToSocket(client, msg);
+    }
     for (const listener of managed.eventListeners) listener(msg);
   }
 
   private sendToSocket(ws: WebSocket, event: WsServerEvent): void {
-    if (ws.readyState === 1) {
-      ws.send(JSON.stringify(event));
+    if (ws.readyState === WebSocket.OPEN) {
+      try { ws.send(JSON.stringify(event)); } catch { try { ws.terminate(); } catch { /* socket already closed */ } }
     }
   }
 }

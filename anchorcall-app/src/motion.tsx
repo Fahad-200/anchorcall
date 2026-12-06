@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
-import { theme } from './theme';
+import { AccessibilityInfo, Animated, Easing, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useTheme } from './theme';
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -17,22 +17,24 @@ export function FadeIn({ children, delay = 0, style }: { children: ReactNode; de
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    if (reduced) { progress.setValue(1); return; }
+    if (reduced || Platform.OS === 'web') { progress.setValue(1); return; }
     const animation = Animated.timing(progress, { toValue: 1, duration: 520, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     animation.start();
     return () => animation.stop();
   }, [delay, progress, reduced]);
+  if (Platform.OS === 'web') return <View style={style}>{children}</View>;
   return <Animated.View style={[style, { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}>{children}</Animated.View>;
 }
 
 export function SignalBeacon({ active, danger = false, size = 58 }: { active: boolean; danger?: boolean; size?: number }) {
+  const { theme } = useTheme();
   const reduced = useReducedMotion();
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active || reduced) { pulse.setValue(0); return; }
     const animation = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 1, duration: 1250, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(pulse, { toValue: 0, duration: 0, useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 1250, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(pulse, { toValue: 0, duration: 0, useNativeDriver: Platform.OS !== 'web' }),
     ]));
     animation.start();
     return () => animation.stop();

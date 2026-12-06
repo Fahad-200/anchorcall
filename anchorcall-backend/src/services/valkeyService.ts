@@ -34,13 +34,14 @@ export class ValkeyService {
 
   constructor() {
     const url = process.env.VALKEY_URL || 'redis://127.0.0.1:6379';
-    const options = { family: 4 as const, maxRetriesPerRequest: 3, enableReadyCheck: true, retryStrategy: (n: number) => Math.min(n * 100, 1500) };
+    const options = { family: 4 as const, maxRetriesPerRequest: 1, commandTimeout: 1000, enableOfflineQueue: false, enableReadyCheck: true, retryStrategy: (n: number) => Math.min(n * 100, 1500) };
     this.cmd = new Redis(url, options);
     this.sub = this.cmd.duplicate();
     this.cmd.on('ready', () => { this.connected = true; console.log('[Valkey] Connected'); });
     this.cmd.on('close', () => { this.connected = false; });
     this.cmd.on('error', (error: Error) => console.error('[Valkey] Command error:', error.message));
     this.sub.on('ready', () => void this.subscribe());
+    this.sub.on('error', (error: Error) => console.error('[Valkey] Subscriber error:', error.message));
     this.sub.on('message', (channel, raw) => {
       if (channel === GUARDIAN_REPLY) {
         try { this.replyHandler?.(JSON.parse(raw) as GuardianReplyPayload); }
@@ -60,6 +61,21 @@ export class ValkeyService {
 
   public isConfigured() { return this.configured; }
   public isConnected() { return this.connected; }
+  public async pingStatus(): Promise<{ connected: boolean; latencyMs: number | null }> {
+    const started = Date.now();
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const result = await Promise.race([
+        this.cmd.ping(),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Valkey ping timed out')), 750); }),
+      ]);
+      return { connected: result === 'PONG', latencyMs: Date.now() - started };
+    } catch {
+      return { connected: false, latencyMs: null };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
   public async connect(onGuardianReply: (payload: GuardianReplyPayload) => void, onLockExpired?: (sessionId: string) => void) {
     this.replyHandler = onGuardianReply;
     this.lockExpiryHandler = onLockExpired;
@@ -87,10 +103,30 @@ export class ValkeyService {
   }
   public async getUpiLockStatus(sessionId: string) {
     const key = `${UPI_PREFIX}${sessionId}`;
-    const [raw, ttl] = await Promise.all([this.cmd.get(key), this.cmd.ttl(key)]);
-    return raw && ttl > 0 ? { locked: true, remainingSeconds: ttl, reason: (JSON.parse(raw) as {reason?: string}).reason } : { locked: false, remainingSeconds: 0 };
+    let timer: NodeJS.Timeout | undefined;
+    let raw: string | null;
+    let ttl: number;
+    try {
+      [raw, ttl] = await Promise.race([
+        Promise.all([this.cmd.get(key), this.cmd.ttl(key)]),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Valkey lock lookup timed out')), 750); }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!raw || ttl <= 0) return { locked: false, remainingSeconds: 0 };
+    try {
+      const cached = JSON.parse(raw) as { reason?: unknown };
+      return { locked: true, remainingSeconds: ttl, reason: typeof cached.reason === 'string' ? cached.reason : 'Safety cooldown active.' };
+    } catch (error) {
+      console.error('[Valkey] Invalid UPI lock payload; keeping the safety lock active:', error);
+      return { locked: true, remainingSeconds: ttl, reason: 'Safety cooldown active.' };
+    }
   }
   public async unlockUpi(sessionId: string) { await this.cmd.del(`${UPI_PREFIX}${sessionId}`); }
   public async saveDossier(sessionId: string, dossier: unknown) { await this.cmd.set(`anchorcall:dossier:${sessionId}`, JSON.stringify(dossier), 'EX', 86400); }
+  public async deleteSessionData(sessionId: string) {
+    await this.cmd.del(`anchorcall:session:${sessionId}`, `anchorcall:telemetry:${sessionId}`, `anchorcall:dossier:${sessionId}`, `${UPI_PREFIX}${sessionId}`);
+  }
   public async close() { await Promise.all([this.cmd.quit(), this.sub.quit()]); }
 }

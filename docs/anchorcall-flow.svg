@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc">
+  <title id="title">AnchorCall family verification flow</title>
+  <desc id="desc">A parent call screen sends audio or a synthetic scenario to the Express safety pipeline. The pipeline asks a guardian to verify the relative, falls back to a private family question if needed, and pauses simulated payment during checks.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111714"/><stop offset="1" stop-color="#202a24"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#cdb78b"/></marker>
+    <style>
+      .box { fill:#26332b; stroke:#71836f; stroke-width:2; rx:20; }
+      .soft { fill:#242f29; stroke:#b2c3af; stroke-width:2; rx:20; }
+      .warn { fill:#3b3221; stroke:#d1b67c; stroke-width:2; rx:20; }
+      .safe { fill:#263b2e; stroke:#9bc7a7; stroke-width:2; rx:20; }
+      .title { fill:#f1f0e9; font:700 22px system-ui,sans-serif; }
+      .body { fill:#c1c7be; font:16px system-ui,sans-serif; }
+      .line { fill:none; stroke:#cdb78b; stroke-width:3; marker-end:url(#arrow); }
+      .label { fill:#d2b88a; font:14px system-ui,sans-serif; }
+    </style>
+  </defs>
+  <rect width="1200" height="450" rx="28" fill="url(#bg)"/>
+  <text x="48" y="58" class="title" style="font-size:28px">Pause the pressure. Verify with family.</text>
+  <text x="48" y="88" class="body">Synthetic demo flow • no real UPI transfer • accent is not identity proof</text>
+  <rect x="48" y="158" width="210" height="118" class="box"/>
+  <text x="72" y="198" class="title">Parent screen</text><text x="72" y="228" class="body">Call context or audio</text><text x="72" y="252" class="body">Stay calm, do not rush</text>
+  <rect x="344" y="158" width="230" height="118" class="soft"/>
+  <text x="368" y="198" class="title">Safety pipeline</text><text x="368" y="228" class="body">Context + coercion</text><text x="368" y="252" class="body">Gemini Live optional</text>
+  <rect x="670" y="108" width="220" height="112" class="warn"/>
+  <text x="694" y="148" class="title">Guardian check</text><text x="694" y="178" class="body">Separate trusted device</text><text x="694" y="202" class="body">Pending ping replays</text>
+  <rect x="670" y="278" width="220" height="112" class="soft"/>
+  <text x="694" y="318" class="title">Memory fallback</text><text x="694" y="348" class="body">Private family question</text><text x="694" y="372" class="body">Answer stays server-side</text>
+  <rect x="966" y="158" width="190" height="118" class="safe"/>
+  <text x="990" y="198" class="title">Payment pause</text><text x="990" y="228" class="body">HTTP 423 while</text><text x="990" y="252" class="body">safety check is active</text>
+  <path d="M258 217H332" class="line"/><path d="M574 194C614 194 620 164 658 164" class="line"/>
+  <path d="M574 242C614 242 620 334 658 334" class="line"/><path d="M890 164C930 164 930 196 954 196" class="line"/>
+  <path d="M890 334C930 334 930 238 954 238" class="line"/>
+  <text x="599" y="138" class="label">online</text><text x="597" y="292" class="label">timeout</text>
+</svg>

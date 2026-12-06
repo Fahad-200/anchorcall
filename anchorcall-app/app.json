@@ -1,1 +1,29 @@
-{"expo":{"name":"AnchorCall","slug":"anchorcall","version":"1.0.0","orientation":"portrait","userInterfaceStyle":"light","newArchEnabled":true,"web":{"bundler":"metro","output":"single","name":"AnchorCall","shortName":"AnchorCall","themeColor":"#0d2333","backgroundColor":"#f4f8f7","display":"standalone","startUrl":"/"},"android":{"package":"com.anchorcall.app","permissions":["RECORD_AUDIO","INTERNET"]},"extra":{"eas":{"projectId":"REPLACE_WITH_EAS_PROJECT_ID"}}}}
+{
+  "expo": {
+    "name": "AnchorCall",
+    "slug": "anchorcall",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "AnchorCall",
+      "shortName": "AnchorCall",
+      "themeColor": "#111714",
+      "backgroundColor": "#111714",
+      "display": "standalone",
+      "startUrl": "/"
+    },
+    "android": {
+      "package": "com.anchorcall.app",
+      "permissions": ["RECORD_AUDIO", "INTERNET"]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    }
+  }
+}

@@ -8,7 +8,10 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit",
-    "seed:audio": "tsx scripts/seed-and-generate-audio.ts"
+    "seed:audio": "tsx scripts/seed-and-generate-audio.ts",
+    "build:web": "npm --prefix ../anchorcall-app run build:web",
+    "build:all": "npm run typecheck && npm --prefix ../anchorcall-app run typecheck && npm run build:web",
+    "start:ngrok": "npm run build:all && npm run start"
   },
   "dependencies": {
     "@google/genai": "^1.46.0",

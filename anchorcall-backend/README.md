@@ -92,6 +92,10 @@ npm run dev
 
 Open **http://localhost:4000** for the live status page and **http://localhost:4000/api/health** for the health check.
 
+### Single-origin Expo app and ngrok
+
+The Expo web export is built into the sibling `anchorcall-app/dist` directory and served by Express on port 4000. From this folder, `npm.cmd run start:ngrok` checks both TypeScript projects, exports the web app, and starts the backend. Then run `ngrok http 4000` in a second terminal. The same HTTPS URL serves `/parent`, `/guardian`, `/api/*`, `/demo-audio/*`, and the parent/guardian WebSocket channels. See the app [README](../anchorcall-app/README.md) for ngrok account and authtoken setup.
+
 > The text-scenario demo works without a Gemini key or Valkey. Valkey enables guardian pub/sub, TTL locks, and scenario caching; Gemini enables live audio semantic reasoning.
 
 ## API reference

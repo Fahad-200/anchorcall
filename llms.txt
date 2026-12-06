@@ -1,0 +1,26 @@
+# AnchorCall
+
+> AnchorCall is an Expo SDK 58 / React Native 0.88 family-call safety demonstration backed by a strict-TypeScript Node.js and Express pipeline. It helps a recipient pause a synthetic urgent call and verify the claimed relative through a guardian WebSocket truth ping or private-memory fallback; optional Gemini Live and Murf integrations provide speech analysis and grounding audio, while Valkey supports Pub/Sub and cooldown/session TTLs. The UPI flow is simulated, scenario identities and five audio fixtures are synthetic, accent is not identity proof, and AnchorMark is a fixture-integrity label rather than SynthID.
+
+## Core Documentation
+
+- [README: overview, setup, API, and limitations](README.md)
+- [Architecture and implemented data flow](docs/architecture.md)
+- [REST, SSE, and WebSocket contracts](docs/api-reference.md)
+- [Backend AI system specification](anchorcall_complete_backend_ai_system_specification.md)
+- [Backend pipeline implementation notes](anchorcall_complete_backend_pipeline_implementation.md)
+
+## Key Source Files
+
+- [Expo parent and guardian screens](anchorcall-app/App.tsx) — Routes, user actions, reconnect status, family checks, and simulated payment UI.
+- [Safe API client](anchorcall-app/src/api.ts) — Timeout-bounded fetch, JSON response checks, idempotent retries, and WebSocket URL construction.
+- [Live audio client](anchorcall-app/src/AudioControl.tsx) — Browser microphone, PCM framing, socket lifecycle, and audio playback.
+- [Session context and SSE](anchorcall-app/src/SessionContext.tsx) — Shared state, session persistence, SSE reconnect, and card updates.
+- [Theme](anchorcall-app/src/theme.ts) — Light/dark design tokens and React Context.
+- [Generative card registry](anchorcall-app/src/cards.tsx) — Closed typed registry and error boundaries.
+- [Express server](anchorcall-backend/src/server.ts) — REST API, JSON errors, Expo static serving, SSE, and WebSocket routes.
+- [Pipeline orchestrator](anchorcall-backend/src/engine/pipelineOrchestrator.ts) — Session state, layer transitions, guardian ping lifecycle, and event emission.
+- [Gemini Live service](anchorcall-backend/src/services/geminiLiveService.ts) — Optional live speech, tool calls, audio, and transcript callbacks.
+- [Valkey service](anchorcall-backend/src/services/valkeyService.ts) — Pub/Sub, TTL-backed state, command timeouts, and fallback behavior.
+- [Family vault and scenarios](anchorcall-backend/src/data/familyVault.ts) — Synthetic family profiles, memory checks, and deterministic scenario logic.
+- [Synthetic scenario data](anchorcall-backend/data/syntheticData.json) — Public scenario content and synthetic metadata.

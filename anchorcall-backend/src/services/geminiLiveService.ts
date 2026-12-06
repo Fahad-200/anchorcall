@@ -1,4 +1,4 @@
-import { GoogleGenAI, Modality, type LiveServerMessage } from '@google/genai';
+import { Behavior, GoogleGenAI, Modality, type LiveServerMessage } from '@google/genai';
 import {
   ANCHORCALL_TOOL_DECLARATIONS,
   buildMasterSystemPrompt,
@@ -61,7 +61,7 @@ export class GeminiLiveBridge {
             systemInstruction: {
               parts: [{ text: systemPrompt }],
             },
-            tools: [{ functionDeclarations: ANCHORCALL_TOOL_DECLARATIONS }],
+            tools: [{ functionDeclarations: ANCHORCALL_TOOL_DECLARATIONS.map((declaration) => ({ ...declaration, behavior: Behavior.NON_BLOCKING })) }],
           },
           callbacks: {
             onopen: () => {
@@ -70,7 +70,7 @@ export class GeminiLiveBridge {
               console.log(`[GeminiLive] Connected to ${model}`);
             },
             onmessage: (message: LiveServerMessage) => {
-              void this.handleServerMessage(message);
+              void this.handleServerMessage(message).catch((error: unknown) => console.error('[GeminiLive] Message handler failed:', error));
             },
             onerror: (err: unknown) => {
               console.error(`[GeminiLive] Session error on ${model}:`, err);
@@ -99,10 +99,13 @@ export class GeminiLiveBridge {
     if (message.toolCall?.functionCalls?.length) {
       const functionResponses = [];
       for (const fc of message.toolCall.functionCalls) {
-        const result = await this.callbacks.onToolCall(
-          fc.name ?? 'unknown',
-          (fc.args as Record<string, unknown>) ?? {}
-        );
+        let result: Record<string, unknown>;
+        try {
+          result = await this.callbacks.onToolCall(fc.name ?? 'unknown', (fc.args as Record<string, unknown>) ?? {});
+        } catch (error) {
+          console.error('[GeminiLive] Tool execution failed:', error);
+          result = { ok: false, message: 'That check could not be completed.' };
+        }
         functionResponses.push({
           id: fc.id,
           name: fc.name,
@@ -110,7 +113,8 @@ export class GeminiLiveBridge {
         });
       }
       if (this.session) {
-        this.session.sendToolResponse({ functionResponses });
+        try { this.session.sendToolResponse({ functionResponses }); }
+        catch (error) { console.error('[GeminiLive] Tool response could not be sent:', error); }
       }
     }
 
@@ -161,27 +165,23 @@ export class GeminiLiveBridge {
   /** Stream raw 16-bit 16kHz mono PCM audio base64 chunks into Gemini Live */
   public sendPcmAudioChunk(base64Pcm16k: string): void {
     if (!this.session) return;
-    this.session.sendRealtimeInput({
-      audio: {
-        data: base64Pcm16k,
-        mimeType: 'audio/pcm;rate=16000',
-      },
-    });
+    try {
+      this.session.sendRealtimeInput({ audio: { data: base64Pcm16k, mimeType: 'audio/pcm;rate=16000' } });
+    } catch (error) { console.error('[GeminiLive] PCM audio send failed:', error); }
   }
 
   /** Tell Gemini that the caller has stopped sending microphone audio. */
   public endPcmAudioStream(): void {
     if (!this.session) return;
-    this.session.sendRealtimeInput({ audioStreamEnd: true });
+    try { this.session.sendRealtimeInput({ audioStreamEnd: true }); }
+    catch (error) { console.error('[GeminiLive] Audio end marker failed:', error); }
   }
 
   /** Inject synthetic text turn or system state directive mid-session */
   public sendContextTurn(text: string, turnComplete = true): void {
     if (!this.session) return;
-    this.session.sendClientContent({
-      turns: [{ role: 'user', parts: [{ text }] }],
-      turnComplete,
-    });
+    try { this.session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete }); }
+    catch (error) { console.error('[GeminiLive] Context turn failed:', error); }
   }
 
   /** Flip Gemini Live mid-call from Silent Guardian -> Polite AI Decoy Persona */

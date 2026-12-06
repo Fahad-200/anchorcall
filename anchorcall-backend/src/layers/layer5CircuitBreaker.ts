@@ -95,12 +95,12 @@ export function checkUpiPaymentGuard(session: PipelineSession): {
   remainingSeconds: number;
 } {
   // Block UPI during active L4 verification OR confirmed scam/decoy
-  const shouldHardBlock =
-    session.upiLock.locked ||
-    session.state === 'VERIFYING_L4A' ||
-    session.state === 'VERIFYING_L4B' ||
-    session.state === 'SCAM_CONFIRMED' ||
-    session.state === 'DECOY_ACTIVE';
+  const hasActiveCooldown = Boolean(session.upiLock.locked && (!session.upiLock.unlocksAt || Date.parse(session.upiLock.unlocksAt) > Date.now()));
+  const confirmedScamStillCooling = Boolean(
+    (session.state === 'SCAM_CONFIRMED' || session.state === 'DECOY_ACTIVE') &&
+    session.upiLock.unlocksAt && Date.parse(session.upiLock.unlocksAt) > Date.now()
+  );
+  const shouldHardBlock = hasActiveCooldown || session.state === 'VERIFYING_L4A' || session.state === 'VERIFYING_L4B' || confirmedScamStillCooling;
 
   if (!shouldHardBlock) {
     return {
@@ -114,7 +114,7 @@ export function checkUpiPaymentGuard(session: PipelineSession): {
   session.upiLock.blockedAttempts += 1;
 
   let remainingSeconds = 120;
-  if (session.upiLock.unlocksAt) {
+  if (session.upiLock.unlocksAt && Date.parse(session.upiLock.unlocksAt) > Date.now()) {
     remainingSeconds = Math.max(
       1,
       Math.ceil((new Date(session.upiLock.unlocksAt).getTime() - Date.now()) / 1000)
