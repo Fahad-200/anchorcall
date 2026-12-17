@@ -441,16 +441,28 @@ app.get(['/api/sessions/:id/report', '/api/session/:id/dossier'], (req, res) => 
 
 
 function buildUiCards(session: any) {
+  const stateCopy: Record<string, { title: string; body: string }> = {
+    LISTENING: { title: 'Call in progress', body: 'AnchorCall is listening for an urgent request.' },
+    CAUTION: { title: 'Taking a closer look', body: 'Pause and check the request with someone you trust.' },
+    VERIFYING_L4A: { title: 'Checking with family', body: 'A family member has been asked to confirm what is happening.' },
+    VERIFYING_L4B: { title: 'Quick family check', body: 'Ask the caller the private question shown here.' },
+    SCAM_CONFIRMED: { title: 'Request paused', body: 'The family check could not confirm this request. Do not send money yet.' },
+    DECOY_ACTIVE: { title: 'Request paused', body: 'Stay calm and keep money where it is while your family checks.' },
+    VERIFIED_SAFE: { title: 'Family check complete', body: 'Your family confirmed this call. Continue carefully.' },
+  };
+  const currentCopy = stateCopy[session.state] || { title: 'Call safety check', body: 'Pause urgent requests and check through a number you already trust.' };
   const cards: Array<{ component: string; version: number; props: Record<string, unknown> }> = [
-    { component: 'summary', version: 1, props: { cardId: 'risk-summary', title: session.victimDirective?.headline || 'AnchorCall Shield', body: session.victimDirective?.subtext || `Risk score ${session.riskScore}/100`, status: session.state } },
-    { component: 'status', version: 1, props: { cardId: 'risk-status', title: `Risk ${session.riskScore}/100`, body: `Protection state: ${session.state}` } },
-    { component: 'list', version: 1, props: { cardId: 'pipeline-layers', title: 'Five-layer pipeline', items: Object.entries(session.layers || {}).map(([id, layer]: [string, any]) => `${id}: ${layer.name} - ${layer.status}`) } },
-    { component: 'detail', version: 1, props: { cardId: 'call-context', title: 'Call context', body: `${session.callMetadata?.callerNumber || 'Unknown caller'} - claimed relative: ${session.callMetadata?.claimedRelativeId || 'unknown'}` } },
-    { component: 'notice', version: 1, props: { cardId: 'safety-notice', title: 'Safety reminder', body: 'Pause transfers until a family member confirms through a separate channel.' } },
+    { component: 'summary', version: 1, props: { cardId: 'family-status', title: currentCopy.title, body: currentCopy.body } },
   ];
-  if (session.truthPing) cards.push({ component: 'confirm', version: 1, props: { cardId: 'truth-ping', title: 'Family Truth-Ping', body: `Check with ${session.truthPing.targetRelativeName || 'your family member'} on their own phone.` } });
-  if (session.memoryChallenge?.promptForParent) cards.push({ component: 'choices', version: 1, props: { cardId: 'memory-challenge', title: 'Private memory check', body: session.memoryChallenge.promptForParent } });
-  if (session.state === 'SCAM_CONFIRMED' || session.state === 'DECOY_ACTIVE') cards.push({ component: 'result', version: 1, props: { cardId: 'scam-result', title: 'Payment paused', body: 'The pipeline identified a high-risk call. Review the incident report before taking action.' } });
+  if (session.truthPing?.status === 'PENDING' && session.state !== 'SCAM_CONFIRMED' && session.state !== 'DECOY_ACTIVE') {
+    cards.push({ component: 'confirm', version: 1, props: { cardId: 'family-confirmation', title: 'Family check sent', body: 'Wait for your family member to confirm through their own phone.' } });
+  }
+  if (session.memoryChallenge?.promptForParent && session.state === 'VERIFYING_L4B') {
+    cards.push({ component: 'choices', version: 1, props: { cardId: 'private-question', title: 'Ask a private question', body: session.memoryChallenge.promptForParent } });
+  }
+  if (session.state === 'SCAM_CONFIRMED' || session.state === 'DECOY_ACTIVE') {
+    cards.push({ component: 'result', version: 1, props: { cardId: 'safety-result', title: 'Do not send money yet', body: 'Contact your family using a number you already trust.' } });
+  }
   return cards;
 }
 

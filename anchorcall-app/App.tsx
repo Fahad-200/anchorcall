@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, useSession } from './src/SessionContext';
 import { useLiveAudio } from './src/AudioControl';
 import { ThemeProvider, useTheme } from './src/theme';
 import { apiFetch, getWsUrl, ApiError } from './src/api';
-import type { SessionSnapshot } from './src/uiTypes';
+import { GenerativeCard } from './src/cards';
+import type { SessionSnapshot, UiCardEvent } from './src/uiTypes';
 
 type Scenario = {
   id: string;
@@ -29,6 +30,31 @@ function safeDisplay(value: unknown, fallback: string): string {
   const text = String(value).trim();
   if (!text || /^(undefined|null|nan|\[object object\])$/i.test(text)) return fallback;
   return text;
+}
+
+function scenarioLabel(scenario: Scenario): string {
+  const labels: Record<string, string> = {
+    scam_voice_clone: 'Urgent family emergency',
+    scam_hard_mode: 'Caller ID impersonation',
+    genuine_emergency: 'Real family emergency',
+    scam_calm_handover: 'Unexpected hospital handover',
+    regional_language_mismatch: 'Unexpected language change',
+  };
+  return labels[scenario.id] || 'Family call example';
+}
+
+function plainCallStatus(state: string | undefined, running: boolean): string {
+  if (running && (!state || state === 'LISTENING' || state === 'CAUTION')) return 'Following the example call';
+  switch (state) {
+    case 'VERIFYING_L4A': return 'Checking with family';
+    case 'VERIFYING_L4B': return 'Asking a family question';
+    case 'SCAM_CONFIRMED':
+    case 'DECOY_ACTIVE': return 'Payment paused for safety';
+    case 'VERIFIED_SAFE': return 'Family check complete';
+    case 'CAUTION': return 'Checking an urgent request';
+    case 'LISTENING': return 'Listening';
+    default: return running ? 'Connecting to the example' : 'Ready';
+  }
 }
 
 function errorMessage(cause: unknown): string {
@@ -146,7 +172,7 @@ function useGroundingVoice(session: SessionSnapshot | null, muteMicrophone: () =
 }
 
 function ParentScreen() {
-  const { session, setSession, refresh, connect, request, liveStatus } = useSession();
+  const { session, cards, setSession, refresh, connect, request, liveStatus } = useSession();
   const { theme, styles, mode } = useTheme();
   const { width } = useWindowDimensions();
   const compact = width < 760;
@@ -163,7 +189,7 @@ function ParentScreen() {
   const [complaint, setComplaint] = useState('');
   const [memoryReply, setMemoryReply] = useState('');
   const [presenterMode, setPresenterMode] = useState(typeof globalThis.location !== 'undefined' && new URLSearchParams(globalThis.location.search).get('demo') === '1');
-  const [streamSyntheticAudio, setStreamSyntheticAudio] = useState(true);
+  const [scenarioRunning, setScenarioRunning] = useState(false);
   const [elapsed, setElapsed] = useState('00:00');
   const tapTimes = useRef<number[]>([]);
   useGroundingVoice(session, audio.muteMicrophone);
@@ -209,6 +235,7 @@ function ParentScreen() {
   };
 
   const startCall = () => withBusy(async () => {
+    setScenarioRunning(false);
     await audio.unlockAudio();
     const snapshot = await request('/api/sessions', 'POST', { connectGemini: true }) as SessionSnapshot;
     setSession(snapshot);
@@ -220,12 +247,13 @@ function ParentScreen() {
 
   const startScenario = (scenario: Scenario) => withBusy(async () => {
     await audio.unlockAudio();
-    const response = await request(`/api/demo/scenarios/${scenario.id}/start`, 'POST', { connectGemini: true, streamAudio: streamSyntheticAudio && audio.supportsMic });
+    const response = await request(`/api/demo/scenarios/${scenario.id}/start`, 'POST', { connectGemini: true, streamAudio: audio.supportsMic });
     const snapshot = response.session as SessionSnapshot;
+    setScenarioRunning(true);
     setSession(snapshot);
     await refresh(snapshot.sessionId);
     await audio.connectSocket(snapshot.sessionId);
-    if (response.audioUrl && !response.transcriptFallback && streamSyntheticAudio) await audio.streamAudioFile(response.audioUrl, snapshot.sessionId);
+    if (response.audioUrl && !response.transcriptFallback && audio.supportsMic) await audio.streamAudioFile(response.audioUrl, snapshot.sessionId);
     setPresenterMode(false);
   });
 
@@ -298,7 +326,7 @@ function ParentScreen() {
   const resetDemo = () => withBusy(async () => {
     if (session) await request(`/api/session/${session.sessionId}/reset`, 'POST', {});
     await audio.stop();
-    setSession(null); setPaymentResult(null); setComplaint(''); setPresenterMode(false);
+    setSession(null); setPaymentResult(null); setComplaint(''); setPresenterMode(false); setScenarioRunning(false);
   });
 
   const onBrandTap = () => {
@@ -313,12 +341,15 @@ function ParentScreen() {
   const scamStopped = state === 'SCAM_CONFIRMED' || state === 'DECOY_ACTIVE';
   const verifiedSafe = state === 'VERIFIED_SAFE';
   const relativeName = safeDisplay(session?.callMetadata?.claimedRelativeId || scenarioData?.trustedRelatives?.[0]?.name, 'Rohan').replace(/^./, (char) => char.toUpperCase());
-  const callerNumber = safeDisplay(session?.callMetadata?.callerNumber, '+91 •••• ••0412').replace(/\s*\([^)]*\)/g, '');
   const background = scamStopped ? theme.colors.safeSoft : verifying ? theme.colors.warningSoft : theme.colors.canvas;
+  const scamExample = scenarioData?.scenarios.find((scenario) => scenario.id === 'scam_voice_clone');
+  const realExample = scenarioData?.scenarios.find((scenario) => scenario.id === 'genuine_emergency');
+  const visibleTranscript = (session?.transcript || []).filter((entry) => ['CALLER', 'VICTIM', 'AI_GUARDIAN', 'AI_DECOY'].includes(entry.speaker)).slice(-6);
+  const visibleCards = cards.filter((card) => ['summary', 'confirm', 'choices', 'result', 'notice'].includes(card.component));
 
   return <View style={[styles.screen, { backgroundColor: background, minHeight: Platform.OS === 'web' ? '100dvh' as unknown as number : undefined }]}>
     <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-    <ScrollView contentContainerStyle={[styles.page, { width: '100%', maxWidth: 720, paddingHorizontal: 18, paddingTop: 22, paddingBottom: 32, alignSelf: 'center' }]}>
+      <ScrollView contentContainerStyle={[styles.page, { width: '100%', maxWidth: 1180, paddingHorizontal: compact ? 16 : 28, paddingTop: 22, paddingBottom: 40, alignSelf: 'center' }]}>
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="AnchorCall home" onPress={onBrandTap} style={[styles.row, { minHeight: 48 }]}>
           <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.brand, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.colors.brand, fontSize: 20 }}>●</Text></View>
@@ -331,7 +362,7 @@ function ParentScreen() {
         <View accessibilityRole="status" accessibilityLiveRegion="polite" style={{ marginBottom: 20 }}>
           <CallRing size={compact ? 132 : 160} color={scamStopped ? theme.colors.safe : verifying ? theme.colors.warning : theme.colors.brand}>
           <Text style={{ color: theme.colors.ink, fontSize: 26, fontWeight: '800' }}>{session ? elapsed : '••:••'}</Text>
-          <Text style={{ color: theme.colors.muted, fontSize: 13, marginTop: 4 }}>{session ? 'Call protected' : 'Ready'}</Text>
+          <Text style={{ color: theme.colors.muted, fontSize: 13, marginTop: 4 }}>{plainCallStatus(session?.state, scenarioRunning)}</Text>
           </CallRing>
         </View>
         {session && liveStatus !== 'connected' ? <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={{ color: theme.colors.warning, textAlign: 'center' }}>Reconnecting safely…</Text> : null}
@@ -359,19 +390,54 @@ function ParentScreen() {
           <Text style={[styles.subtitle, { fontSize: 19, textAlign: 'center', marginTop: 12 }]}>Your family check is complete. You can help them safely.</Text>
           <View style={{ width: '100%', marginTop: 22 }}><ActionButton label="Pay via UPI" onPress={openPayment} disabled={busy} background={theme.colors.safe} foreground={theme.colors.black} /></View>
         </> : <>
-          <Text accessibilityRole="header" style={[styles.title, { fontSize: compact ? 31 : 40, lineHeight: compact ? 38 : 48, textAlign: 'center' }]}>Protect the person.{ '\n' }Pause the pressure.</Text>
-          <Text style={[styles.subtitle, { fontSize: 19, textAlign: 'center', marginTop: 12 }]}>{session ? `A call from ${callerNumber} is being checked quietly.` : 'AnchorCall gives you a calm moment to check urgent family calls.'}</Text>
-          <Text style={{ color: theme.colors.muted, fontSize: 17, marginTop: 14 }}>Protecting your call quietly</Text>
-          <View style={{ width: '100%', gap: 12, marginTop: 22 }}>
-            {!session ? <ActionButton label="Start call protection" onPress={startCall} disabled={busy} /> : <ActionButton label={audio.active ? 'Listening · stop check' : 'Start live listening'} onPress={() => audio.active ? withBusy(() => audio.stop()) : withBusy(async () => { await audio.unlockAudio(); await audio.connectSocket(session.sessionId); const ok = await audio.startMicrophone(session.sessionId); if (!ok) throw new Error('Please allow microphone access and try again.'); })} disabled={busy} />}
-            <ActionButton label="Pay via UPI" onPress={openPayment} disabled={busy} secondary />
+          <Text accessibilityRole="header" style={[styles.title, { fontSize: compact ? 31 : 46, lineHeight: compact ? 38 : 54, textAlign: 'center' }]}>When a call turns urgent, pause and check.</Text>
+          <Text style={[styles.subtitle, { fontSize: compact ? 17 : 20, textAlign: 'center', marginTop: 12, maxWidth: 760 }]}>Watch a family call example move from the caller’s words to a calm safety decision. This demo uses synthetic calls and never sends money.</Text>
+          <View style={{ width: '100%', maxWidth: 740, gap: 12, marginTop: 24 }}>
+            <ActionButton label={busy ? 'Starting example…' : 'Play urgent call example'} onPress={() => scamExample ? startScenario(scamExample) : setError('Call examples are still loading. Please try again in a moment.')} disabled={busy || !scamExample} />
+            {!session ? <ActionButton label="Try a live microphone check" onPress={startCall} disabled={busy} secondary /> : null}
+            {session ? <ActionButton label={audio.active ? 'Stop live microphone check' : 'Start live microphone check'} onPress={() => audio.active ? withBusy(() => audio.stop()) : withBusy(async () => { await audio.unlockAudio(); await audio.connectSocket(session.sessionId); const ok = await audio.startMicrophone(session.sessionId); if (!ok) throw new Error('Please allow microphone access and try again.'); })} disabled={busy} secondary /> : null}
           </View>
+          <Text style={{ color: theme.colors.subtle, textAlign: 'center', fontSize: 13, marginTop: 10 }}>The microphone check listens in this browser. It does not intercept cellular calls.</Text>
         </>}
 
         {busy ? <View accessibilityLiveRegion="polite" style={[styles.row, { marginTop: 16 }]}><ActivityIndicator color={theme.colors.brand} /><Text style={styles.subtitle}>One moment…</Text></View> : null}
         {error ? <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.subtitle, { color: theme.colors.danger, textAlign: 'center', marginTop: 14 }]}>{error}</Text> : null}
         {audio.error ? <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.subtitle, { color: theme.colors.warning, textAlign: 'center', marginTop: 10 }]}>{audio.error}</Text> : null}
       </View>
+
+      {!session && !paymentOpen ? <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.heading}>Try either kind of call</Text>
+        <Text style={styles.subtitle}>Both examples run through a live session. The call content is synthetic.</Text>
+        <View style={{ flexDirection: compact ? 'column' : 'row', gap: 12, width: '100%' }}>
+          <View style={{ flex: 1 }}><ActionButton label={scamExample ? scenarioLabel(scamExample) : 'Loading call example…'} onPress={() => scamExample && startScenario(scamExample)} disabled={busy || !scamExample} secondary /></View>
+          <View style={{ flex: 1 }}><ActionButton label={realExample ? scenarioLabel(realExample) : 'Loading real-call example…'} onPress={() => realExample && startScenario(realExample)} disabled={busy || !realExample} secondary /></View>
+        </View>
+        <View style={{ flexDirection: compact ? 'column' : 'row', gap: 12, width: '100%', marginTop: 4 }}>
+          <View style={[styles.panelInset, { flex: 1 }]}><Text style={styles.label}>1 · Hear the call</Text><Text style={styles.subtitle}>Follow the short caller and family exchange.</Text></View>
+          <View style={[styles.panelInset, { flex: 1 }]}><Text style={styles.label}>2 · Check with family</Text><Text style={styles.subtitle}>See a family check when the request needs verification.</Text></View>
+          <View style={[styles.panelInset, { flex: 1 }]}><Text style={styles.label}>3 · See the outcome</Text><Text style={styles.subtitle}>A clear status explains whether the request is paused or cleared.</Text></View>
+        </View>
+      </View> : null}
+
+      {session ? <View style={[styles.panel, { width: '100%' }]}>
+        <View style={{ flexDirection: compact ? 'column' : 'row', gap: 18, alignItems: 'stretch' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text accessibilityRole="header" style={styles.heading}>What was said</Text>
+            <Text style={styles.subtitle}>Call transcript</Text>
+            <View accessibilityRole="log" accessibilityLiveRegion="polite" style={[styles.panelInset, { marginTop: 12, minHeight: 170 }]}>
+              {visibleTranscript.length ? visibleTranscript.map((entry, index) => <View key={entry.id || `${entry.speaker}-${index}`} style={{ gap: 3, paddingVertical: 7, borderBottomWidth: index === visibleTranscript.length - 1 ? 0 : 1, borderBottomColor: theme.colors.line }}>
+                <Text style={{ color: theme.colors.brand, fontSize: 12, fontWeight: '800' }}>{entry.speaker === 'CALLER' ? 'CALLER' : entry.speaker === 'VICTIM' ? 'FAMILY MEMBER' : 'ANCHORCALL'}</Text>
+                <Text style={styles.subtitle}>{safeDisplay(entry.text, 'Audio received.')}</Text>
+              </View>) : <Text style={styles.subtitle}>{scenarioRunning ? 'The call is connecting. The conversation will appear here.' : 'Start an example to see the conversation here.'}</Text>}
+            </View>
+          </View>
+          <View style={{ flex: 0.7, minWidth: 0, gap: 12 }}>
+            <Text accessibilityRole="header" style={styles.heading}>Family status</Text>
+            {visibleCards.length ? visibleCards.map((event) => <GenerativeCard key={String(event.props.cardId || event.component)} event={event as UiCardEvent} />) : <View accessibilityRole="status" style={styles.panelInset}><Text style={styles.subtitle}>The call status will appear here as the example progresses.</Text></View>}
+            <Text style={{ color: theme.colors.subtle, fontSize: 13 }}>Demo only · Synthetic call · No payment is made</Text>
+          </View>
+        </View>
+      </View> : null}
 
       {paymentOpen ? <View style={styles.panel}>
         {paymentResult ? <>
@@ -390,9 +456,8 @@ function ParentScreen() {
       {complaint ? <View accessibilityRole="status" style={styles.panel}><Text accessibilityRole="header" style={styles.heading}>Your complaint summary is ready</Text><Text selectable style={[styles.subtitle, { fontSize: 17 }]}>{complaint}</Text></View> : null}
 
       {presenterMode ? <View style={styles.panel}>
-        <View style={[styles.row, { justifyContent: 'space-between' }]}><Text accessibilityRole="header" style={styles.heading}>Demo calls</Text><Pressable accessibilityRole="button" accessibilityLabel="Close demo picker" onPress={() => setPresenterMode(false)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.colors.ink, fontSize: 22 }}>×</Text></Pressable></View>
-        <View style={[styles.row, { justifyContent: 'space-between' }]}><Text style={styles.subtitle}>Use generated caller audio</Text><Switch accessibilityLabel="Stream generated caller audio" value={streamSyntheticAudio} onValueChange={setStreamSyntheticAudio} trackColor={{ true: theme.colors.safe, false: theme.colors.elevated2 }} /></View>
-        {(scenarioData?.scenarios || []).map((scenario) => <ActionButton key={safeDisplay(scenario.id, 'scenario')} label={safeDisplay(scenario.title, 'Call scenario')} onPress={() => startScenario(scenario)} disabled={busy} secondary />)}
+        <View style={[styles.row, { justifyContent: 'space-between' }]}><Text accessibilityRole="header" style={styles.heading}>Call examples</Text><Pressable accessibilityRole="button" accessibilityLabel="Close call examples" onPress={() => setPresenterMode(false)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.colors.ink, fontSize: 22 }}>×</Text></Pressable></View>
+        {(scenarioData?.scenarios || []).map((scenario) => <ActionButton key={safeDisplay(scenario.id, 'scenario')} label={scenarioLabel(scenario)} onPress={() => startScenario(scenario)} disabled={busy} secondary />)}
         {session ? <ActionButton label="Reset demo call" onPress={resetDemo} disabled={busy} secondary /> : null}
       </View> : null}
 
